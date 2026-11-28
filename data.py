@@ -2,61 +2,59 @@ from pyrogram.types import InlineKeyboardButton
 
 
 class Data:
-    generate_single_button = [InlineKeyboardButton("🔥 Start Generating Session 🔥", callback_data="generate")]
+    generate_single_button = [
+        InlineKeyboardButton("⚡ Generate String Session ⚡", callback_data="generate")
+    ]
 
     home_buttons = [
         generate_single_button,
-        [InlineKeyboardButton(text="🏠 Return Home 🏠", callback_data="home")]
+        [InlineKeyboardButton(text="🔙 Back Home", callback_data="home")],
     ]
 
     generate_button = [generate_single_button]
 
     buttons = [
         generate_single_button,
-        [InlineKeyboardButton("✨ Bot Status and More Bot ✨", url="https://t.me/DarkiezZzz")],
+        [InlineKeyboardButton("📢 Updates Channel", url="https://t.me/pixiiela")],
         [
-            InlineKeyboardButton("How to Use ❔", callback_data="help"),
-            InlineKeyboardButton("🎪 About 🎪", callback_data="about")
+            InlineKeyboardButton("📖 How to Use", callback_data="help"),
+            InlineKeyboardButton("ℹ️ About", callback_data="about"),
         ],
-        [InlineKeyboardButton("♥ More Amazing bots ♥", url="https://t.me/DarkiezZzz")],
+        [InlineKeyboardButton("👑 Owner", url="https://t.me/pixieiii")],
     ]
 
     START = """
-Hey {}
+Hey {} 👋
 
-Welcome to {}
+Welcome to {} ✨
 
-If you don't trust this bot, 
-1) stop reading this message
-2) delete this chat
+Easily generate **Pyrogram** (v2) and **Telethon** string sessions, or send `/myid <string_session>` in private chat to check session info, fetch the latest login OTP (`777000`), and check 2FA status.
 
-Still reading?
-You can use me to generate pyrogram (even version 2) and telethon string session. Use below buttons to learn more !
+Use the buttons below to get started or explore more.
 
-By @DarkiezZzz
+Channel: @pixiiela
+Owner: @pixieiii
     """
 
     HELP = """
-✨ **Available Commands** ✨
+📚 **Available Commands** 📚
 
-/about - About The Bot
-/help - This Message
-/start - Start the Bot
-/generate - Generate Session
-/cancel - Cancel the process
-/restart - Cancel the process
-"""
+/start - Start the bot
+/help - Show this help menu
+/about - View bot information
+/generate - Generate a Pyrogram or Telethon string session
+/myid <string_session> - Check session details, latest OTP & 2FA status
+/cancel - Cancel the ongoing process
+/restart - Restart/cancel the current process
+    """
 
     ABOUT = """
-**About This Bot** 
+ℹ️ **About This Bot** ℹ️
 
-Telegram Bot to generate Pyrogram and Telethon string session by @TelethonPyrobot
+A clean and reliable Telegram bot for generating **Pyrogram** and **Telethon** string sessions and inspecting session details.
 
-Source Code : [Click Here](t.me/DarkiezZzz)
-
-Framework : [Pyrogram](https://docs.pyrogram.org)
-
-Language : [Python](https://www.python.org)
-
-Developer : @DarkiezZzz
+• **Framework:** [Pyrogram](https://docs.pyrogram.org)
+• **Language:** [Python](https://www.python.org)
+• **Owner:** [@pixieiii](https://t.me/pixieiii)
+• **Channel:** [@pixiiela](https://t.me/pixiiela)
     """
