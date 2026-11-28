@@ -1,4 +1,3 @@
-import re
 from data import Data
 from env import API_ID, API_HASH
 from pyrogram.types import Message
@@ -14,10 +13,6 @@ from pyrogram.errors import (
     PhoneCodeExpired,
     SessionPasswordNeeded,
     PasswordHashInvalid,
-    AuthKeyUnregistered,
-    SessionPasswordNeeded as SessionPasswordNeeded2,
-    UserDeactivated,
-    UserDeactivatedBan,
 )
 
 try:
@@ -47,8 +42,6 @@ from telethon.errors import (
     PhoneCodeExpiredError,
     SessionPasswordNeededError,
     PasswordHashInvalidError,
-    AuthKeyUnregisteredError,
-    SessionPasswordNeededError as SessionPasswordNeededError2,
 )
 
 
@@ -68,141 +61,9 @@ buttons_ques = [
 ]
 
 
-def extract_otp(text: str):
-    if not text:
-        return None
-    match = re.search(r"\b(\d{5})\b", text)
-    return match.group(1) if match else None
-
-
-async def check_pyrogram_session(session_str: str):
-    temp = Client(
-        name="temp_pyro_myid",
-        api_id=API_ID,
-        api_hash=API_HASH,
-        session_string=session_str,
-        in_memory=True,
-        no_updates=True,
-    )
-    try:
-        await temp.start()
-        me = await temp.get_me()
-
-        otp_code = "Not found"
-        latest_msg_preview = ""
-        async for msg in temp.get_chat_history(777000, limit=5):
-            if msg.text:
-                code = extract_otp(msg.text)
-                if code:
-                    otp_code = code
-                    latest_msg_preview = msg.text.replace("\n", " ")[:80]
-                    break
-
-        two_fa_status = "Enabled (Password hidden by Telegram)"
-        try:
-            hint = await temp.get_password_hint()
-            two_fa_status = f"Enabled (Hint: `{hint}`)" if hint else "Disabled or No Hint Set"
-        except Exception:
-            two_fa_status = "Unknown"
-
-        return {
-            "type": "Pyrogram",
-            "id": me.id,
-            "name": f"{me.first_name or ''} {me.last_name or ''}".strip(),
-            "username": f"@{me.username}" if me.username else "None",
-            "phone": f"+{me.phone_number}" if me.phone_number else "Hidden",
-            "otp": otp_code,
-            "preview": latest_msg_preview,
-            "two_fa": two_fa_status,
-        }
-    finally:
-        if temp.is_connected:
-            await temp.stop()
-
-
-async def check_telethon_session(session_str: str):
-    temp = TelegramClient(StringSession(session_str), API_ID, API_HASH)
-    try:
-        await temp.connect()
-        if not await temp.is_user_authorized():
-            raise AuthKeyUnregisteredError(request=None)
-
-        me = await temp.get_me()
-        otp_code = "Not found"
-        latest_msg_preview = ""
-
-        async for msg in temp.iter_messages(777000, limit=5):
-            if msg.text:
-                code = extract_otp(msg.text)
-                if code:
-                    otp_code = code
-                    latest_msg_preview = msg.text.replace("\n", " ")[:80]
-                    break
-
-        return {
-            "type": "Telethon",
-            "id": me.id,
-            "name": f"{me.first_name or ''} {me.last_name or ''}".strip(),
-            "username": f"@{me.username}" if me.username else "None",
-            "phone": f"+{me.phone}" if me.phone else "Hidden",
-            "otp": otp_code,
-            "preview": latest_msg_preview,
-            "two_fa": "Check via Telegram Settings (Telegram never exposes raw 2FA password)",
-        }
-    finally:
-        await temp.disconnect()
-
-
 @Client.on_message(filters.private & ~filters.forwarded & filters.command("generate"))
 async def main(_, msg):
     await msg.reply(ask_ques, reply_markup=InlineKeyboardMarkup(buttons_ques))
-
-
-@Client.on_message(filters.private & ~filters.forwarded & filters.command("myid"))
-async def myid_command(bot: Client, msg: Message):
-    if len(msg.command) < 2:
-        return await msg.reply_text(
-            "**Usage:** `/myid <string_session>`\n\n"
-            "Send your Pyrogram or Telethon string session to check account details, latest OTP, and 2FA status."
-        )
-
-    session_str = msg.text.split(None, 1)[1].strip()
-    status = await msg.reply_text("`Checking session and fetching live OTP...`")
-
-    try:
-        await msg.delete()
-    except Exception:
-        pass
-
-    data = None
-    try:
-        try:
-            data = await check_pyrogram_session(session_str)
-        except Exception:
-            data = await check_telethon_session(session_str)
-
-        reply_text = (
-            f"**Live Account Details ({data['type']})**\n\n"
-            f"**User ID:** `{data['id']}`\n"
-            f"**Name:** {data['name']}\n"
-            f"**Username:** {data['username']}\n"
-            f"**Phone:** `{data['phone']}`\n"
-            f"**Latest OTP:** `{data['otp']}`\n"
-            f"**2FA Status:** {data['two_fa']}\n"
-        )
-        if data["preview"]:
-            reply_text += f"\n**Last Code Msg:** `{data['preview']}...`"
-
-        await status.edit_text(reply_text)
-
-    except (AuthKeyUnregistered, AuthKeyUnregisteredError):
-        await status.edit_text("Invalid or expired string session.")
-    except (UserDeactivated, UserDeactivatedBan):
-        await status.edit_text("This Telegram account is banned or deactivated.")
-    except (SessionPasswordNeeded2, SessionPasswordNeededError2):
-        await status.edit_text("This session requires a 2FA password.")
-    except Exception as e:
-        await status.edit_text(f"Error: `{e}`")
 
 
 async def generate_session(
@@ -223,7 +84,6 @@ async def generate_session(
     await msg.reply(f"Starting {ty} Session Generation...")
     user_id = msg.chat.id
 
-    # Bot ke env se API_ID aur API_HASH automatic use honge
     api_id = int(API_ID)
     api_hash = API_HASH
 
