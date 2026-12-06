@@ -1,3 +1,4 @@
+import re
 from data import Data
 from env import API_ID, API_HASH
 from pyrogram.types import Message
@@ -61,6 +62,15 @@ buttons_ques = [
 ]
 
 
+def normalize_phone(raw_phone: str) -> str:
+    cleaned = re.sub(r"[\s\-\(\)]", "", raw_phone.strip())
+    if cleaned.startswith("00"):
+        cleaned = "+" + cleaned[2:]
+    elif not cleaned.startswith("+") and cleaned.isdigit():
+        cleaned = "+" + cleaned
+    return cleaned
+
+
 @Client.on_message(filters.private & ~filters.forwarded & filters.command("generate"))
 async def main(_, msg):
     await msg.reply(ask_ques, reply_markup=InlineKeyboardMarkup(buttons_ques))
@@ -88,13 +98,17 @@ async def generate_session(
     api_hash = API_HASH
 
     if not is_bot:
-        t = "Now please send your `PHONE_NUMBER` along with the country code.\nExample: `+19876543210`"
+        t = (
+            "Now please send your `PHONE_NUMBER` (local or foreign) with country code.\n"
+            "Examples: `+919876543210`, `+19876543210`, `+22370000000`, `+447700900077`"
+        )
     else:
         t = "Now please send your `BOT_TOKEN`\nExample: `12345:abcdefghijklmnopqrstuvwxyz`"
     phone_number_msg = await bot.ask(user_id, t, filters=filters.text)
     if await cancelled(phone_number_msg):
         return
-    phone_number = phone_number_msg.text.strip()
+    raw_input = phone_number_msg.text.strip()
+    phone_number = raw_input if is_bot else normalize_phone(raw_input)
 
     if not is_bot:
         await msg.reply("Sending OTP...")
@@ -134,7 +148,7 @@ async def generate_session(
         return
     except (PhoneNumberInvalid, PhoneNumberInvalidError, PhoneNumberInvalid1):
         await msg.reply(
-            "`PHONE_NUMBER` is invalid. Please start generating session again.",
+            "`PHONE_NUMBER` is invalid or rejected by Telegram for this country/number. Try another number with country code.",
             reply_markup=InlineKeyboardMarkup(Data.generate_button),
         )
         return
