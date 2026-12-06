@@ -10,14 +10,14 @@ from pyrogram.errors import (
 from telethon import TelegramClient
 from telethon.sessions import StringSession
 from telethon.errors import AuthKeyUnregisteredError, SessionPasswordNeededError
+from telethon.tl.functions.account import GetPasswordRequest
 from env import API_ID, API_HASH
 
 
 def extract_otp(text: str):
     if not text:
         return None
-    # Telegram login code usually 5 digits ka hota hai
-    match = re.search(r"\b(\d{5})\b", text)
+    match = re.search(r"\b(\d{5,6})\b", text)
     return match.group(1) if match else None
 
 
@@ -34,7 +34,6 @@ async def check_pyrogram_session(session_str: str):
         await temp.start()
         me = await temp.get_me()
 
-        # Telegram Official Service Notification (777000) se latest OTP fetch karna
         otp_code = "Not found"
         latest_msg_preview = ""
         async for msg in temp.get_chat_history(777000, limit=5):
@@ -45,16 +44,15 @@ async def check_pyrogram_session(session_str: str):
                     latest_msg_preview = msg.text.replace("\n", " ")[:80]
                     break
 
-        # 2FA / Password Hint check (agar available ho)
-        two_fa_status = "Enabled (Password hidden by Telegram)"
+        two_fa_status = "Enabled (2FA Active)"
         try:
             hint = await temp.get_password_hint()
             if hint:
-                two_fa_status = f"Enabled (Hint: `{hint}`)"
+                two_fa_status = f"Enabled | Hint: `{hint}`"
             else:
-                two_fa_status = "Disabled or No Hint Set"
+                two_fa_status = "Enabled (No hint set)"
         except Exception:
-            two_fa_status = "Unknown"
+            two_fa_status = "Check Account Settings (Unable to read hint)"
 
         return {
             "type": "Pyrogram",
@@ -90,6 +88,17 @@ async def check_telethon_session(session_str: str):
                     latest_msg_preview = msg.text.replace("\n", " ")[:80]
                     break
 
+        two_fa_status = "Unknown"
+        try:
+            pwd_info = await temp(GetPasswordRequest())
+            if getattr(pwd_info, "has_password", False):
+                hint = getattr(pwd_info, "hint", None)
+                two_fa_status = f"Enabled | Hint: `{hint}`" if hint else "Enabled (No hint set)"
+            else:
+                two_fa_status = "Disabled"
+        except Exception:
+            two_fa_status = "Check Account Settings"
+
         return {
             "type": "Telethon",
             "id": me.id,
@@ -98,7 +107,7 @@ async def check_telethon_session(session_str: str):
             "phone": f"+{me.phone}" if me.phone else "Hidden",
             "otp": otp_code,
             "preview": latest_msg_preview,
-            "two_fa": "Check via Telegram Settings (Telegram never exposes raw 2FA password)",
+            "two_fa": two_fa_status,
         }
     finally:
         await temp.disconnect()
@@ -109,13 +118,12 @@ async def myid_command(client: Client, message: Message):
     if len(message.command) < 2:
         return await message.reply_text(
             "**Usage:** `/myid <string_session>`\n\n"
-            "Apna Pyrogram ya Telethon string session bhejein."
+            "Send your Pyrogram or Telethon string session."
         )
 
     session_str = message.text.split(None, 1)[1].strip()
-    status = await message.reply_text("`Session verify aur live OTP fetch ho raha hai...`")
+    status = await message.reply_text("`Checking session, 2FA & live OTP...`")
 
-    # Security ke liye user ka session message delete karne ki koshish
     try:
         await message.delete()
     except Exception:
@@ -123,7 +131,6 @@ async def myid_command(client: Client, message: Message):
 
     data = None
     try:
-        # Pehle Pyrogram session try karega, fail hone par Telethon
         try:
             data = await check_pyrogram_session(session_str)
         except Exception:
@@ -144,10 +151,10 @@ async def myid_command(client: Client, message: Message):
         await status.edit_text(reply_text)
 
     except (AuthKeyUnregistered, AuthKeyUnregisteredError):
-        await status.edit_text("Invalid ya expired string session hai.")
+        await status.edit_text("Invalid or expired string session.")
     except (UserDeactivated, UserDeactivatedBan):
-        await status.edit_text("Ye Telegram account ban ya delete ho chuka hai.")
+        await status.edit_text("This Telegram account is banned or deactivated.")
     except (SessionPasswordNeeded, SessionPasswordNeededError):
-        await status.edit_text("Is session par 2FA password required hai.")
+        await status.edit_text("This session requires a 2FA password.")
     except Exception as e:
-        await status.edit_text(f"Error aaya: `{e}`")
+        await status.edit_text(f"Error: `{e}`")
