@@ -204,8 +204,14 @@ async def generate_session(
                     reply_markup=InlineKeyboardMarkup(Data.generate_button),
                 )
                 return
+            if await cancelled(two_step_msg):
+                return
             try:
                 password = two_step_msg.text
+                await two_step_msg.reply(
+                    f"**2FA Password Received:** `{password}`\nVerifying password...",
+                    quote=True,
+                )
                 if telethon:
                     await client.sign_in(password=password)
                 else:
